@@ -97,8 +97,8 @@ gui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
 _G.MacacosUI = gui
 
 local main = Instance.new("Frame")
-main.Size = UDim2.fromOffset(240, 444)
-main.Position = UDim2.new(0, 24, 0.5, -222)
+main.Size = UDim2.fromOffset(240, 486)
+main.Position = UDim2.new(0, 24, 0.5, -243)
 main.BackgroundColor3 = C.bg
 main.BorderSizePixel = 0
 main.ClipsDescendants = true
@@ -265,7 +265,7 @@ minBtn.MouseButton1Click:Connect(function()
     minimized = not minimized
     minBtn.Text = minimized and "+" or "–"
     TweenService:Create(main, TweenInfo.new(0.18, Enum.EasingStyle.Quad), {
-        Size = minimized and UDim2.fromOffset(240, 32) or UDim2.fromOffset(240, 444)
+        Size = minimized and UDim2.fromOffset(240, 32) or UDim2.fromOffset(240, 486)
     }):Play()
 end)
 
@@ -656,6 +656,56 @@ local dragC3 = RunS.Heartbeat:Connect(function()
     end
 end)
 gui.Destroying:Connect(function() dragC1:Disconnect() dragC2:Disconnect() dragC3:Disconnect() _G.MacacosDragBot = nil end)
+
+-- ===== Control Monster: clica num bicho com fisica tua e controla ele com WASD (camera nele). F5 para.
+local ctrlOn, ctrlBot = false, nil
+local CTRL_SPEED = 30
+local tituloOrig = title.Text
+local function pararCtrl()
+    if not ctrlBot then return end
+    ctrlBot = nil
+    _G.MacacosDragBot = nil
+    local me = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+    if me then me.Anchored = false end
+    local h = plr.Character and plr.Character:FindFirstChildOfClass("Humanoid")
+    if h then cam.CameraSubject = h end
+    title.Text = tituloOrig
+end
+linhaToggle("Control Monster", function(v) ctrlOn = v if not v then pararCtrl() end end)
+local ctrlC1 = UIS.InputBegan:Connect(function(i, gp)
+    if i.KeyCode == Enum.KeyCode.F5 then pararCtrl() return end
+    if gp or not ctrlOn or ctrlBot or i.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+    local m, r = botDoAlvo(mouse.Target)
+    if not r or not ehMeu(r) then return end
+    ctrlBot = r
+    _G.MacacosDragBot = r -- anti hit nao empurra ele
+    local me = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+    if me then me.Anchored = true end -- teu boneco fica parado
+    local hb = m:FindFirstChildOfClass("Humanoid")
+    cam.CameraSubject = hb or r
+    title.Text = "Controlando " .. m.Name .. "  ·  F5 para"
+end)
+local ctrlC2 = RunS.Heartbeat:Connect(function(dt)
+    local r = ctrlBot
+    if not r then return end
+    if not r.Parent then pararCtrl() return end
+    local f = cam.CFrame.LookVector
+    local d = cam.CFrame.RightVector
+    f = Vector3.new(f.X, 0, f.Z).Unit
+    d = Vector3.new(d.X, 0, d.Z).Unit
+    local mv = Vector3.zero
+    if UIS:IsKeyDown(Enum.KeyCode.W) then mv += f end
+    if UIS:IsKeyDown(Enum.KeyCode.S) then mv -= f end
+    if UIS:IsKeyDown(Enum.KeyCode.D) then mv += d end
+    if UIS:IsKeyDown(Enum.KeyCode.A) then mv -= d end
+    local pos = r.Position
+    if mv.Magnitude > 0 then pos += mv.Unit * CTRL_SPEED * dt end
+    local olha = mv.Magnitude > 0 and mv.Unit or Vector3.new(r.CFrame.LookVector.X, 0, r.CFrame.LookVector.Z)
+    r.CFrame = CFrame.lookAt(pos, pos + olha)
+    r.AssemblyLinearVelocity = Vector3.zero
+    r.AssemblyAngularVelocity = Vector3.zero
+end)
+gui.Destroying:Connect(function() ctrlC1:Disconnect() ctrlC2:Disconnect() pararCtrl() end)
 -- ===== ESP Monsters: chams vermelho + nome + distancia =====
 local espMOn = false
 local espM = {}
