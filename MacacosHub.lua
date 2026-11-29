@@ -394,7 +394,7 @@ local function donoModel(x)
     end
 end
 local function limparHitbox(t)
-    if antiOn and t:IsA("TouchTransmitter") and ehMonstro(donoModel(t)) then t:Destroy() end
+    if (antiOn or _G.MacacosCtrlAtivo) and t:IsA("TouchTransmitter") and ehMonstro(donoModel(t)) then t:Destroy() end
 end
 -- qualquer monstro (em pasta ou solto no Workspace, tipo o Meat de evento)
 local function varrer()
@@ -409,7 +409,7 @@ end)
 gui.Destroying:Connect(function() addConn:Disconnect() end)
 task.spawn(function()
     while gui.Parent do
-        if antiOn then varrer() end
+        if antiOn or _G.MacacosCtrlAtivo then varrer() end
         task.wait(1)
     end
 end)
@@ -692,6 +692,7 @@ local function pararCtrl()
         if ctrlOrigem then me.CFrame = ctrlOrigem me.AssemblyLinearVelocity = Vector3.zero end -- volta pra onde tu tava
     end
     ctrlOrigem = nil
+    _G.MacacosCtrlAtivo = false
     local h = plr.Character and plr.Character:FindFirstChildOfClass("Humanoid")
     if h then cam.CameraSubject = h end
     title.Text = tituloOrig
@@ -731,6 +732,8 @@ local ctrlC1 = UIS.InputBegan:Connect(function(i, gp)
     ctrlSmoothVel = Vector3.new(r.AssemblyLinearVelocity.X, 0, r.AssemblyLinearVelocity.Z)
     _G.MacacosDragBot = r -- anti hit nao empurra ele
     local me = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+    _G.MacacosCtrlAtivo = true
+    task.spawn(varrer) -- anti hit (TouchInterest) ligado enquanto controla
     ctrlOrigem = me and me.CFrame -- teu boneco segue 15 studs acima do bicho (fica perto = fisica continua tua)
     cam.CameraSubject = ctrlHum or r
     title.Text = "Controlando " .. m.Name .. " (" .. math.floor(ctrlOrigSpeed + 2) .. ")  ·  F5 para"
@@ -785,9 +788,29 @@ local ctrlC2 = RunS.Heartbeat:Connect(function(dt)
         r.CFrame = CFrame.lookAt(pos, pos + ctrlSmoothLook)
     end
 
+    -- fica sempre MAIS PERTO do bicho que qualquer outro player (fisica vai pro mais perto).
+    -- Prioridade: em cima (15) -> lados -> frente/tras -> em cima colado. Embaixo so em ultimo caso.
     local me = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
     if me then
-        me.CFrame = CFrame.new(r.Position + Vector3.new(0, CTRL_ALTURA, 0)) * (me.CFrame - me.Position)
+        local outro = math.huge
+        for _, p in ipairs(Players:GetPlayers()) do
+            local pr = p ~= plr and p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+            if pr then outro = math.min(outro, (pr.Position - r.Position).Magnitude) end
+        end
+        local lado = r.CFrame.RightVector
+        local frente = r.CFrame.LookVector
+        local opcoes = {
+            Vector3.new(0, CTRL_ALTURA, 0),
+            lado * 8 + Vector3.new(0, 3, 0), -lado * 8 + Vector3.new(0, 3, 0),
+            -frente * 8 + Vector3.new(0, 3, 0), frente * 8 + Vector3.new(0, 3, 0),
+            Vector3.new(0, 7, 0), lado * 5, -lado * 5,
+            Vector3.new(0, -8, 0),
+        }
+        local esc = opcoes[#opcoes]
+        for _, o in ipairs(opcoes) do
+            if o.Magnitude < outro - 2 then esc = o break end
+        end
+        me.CFrame = CFrame.new(r.Position + esc) * (me.CFrame - me.Position)
         me.AssemblyLinearVelocity = Vector3.zero
     end
 end)
