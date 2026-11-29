@@ -772,6 +772,114 @@ local ctrlC2 = RunS.Heartbeat:Connect(function(dt)
     end
 end)
 gui.Destroying:Connect(function() ctrlC1:Disconnect() ctrlC2:Disconnect() pararCtrl() end)
+-- ===== TP Monster (painel proprio): Save Point / Loop TP / TP Point
+-- So mexe em bicho com fisica no TEU client. Uma vez pego (andando + ReceiveAge 0) ele fica na lista
+-- enquanto o server nao voltar a mandar posicao dele (ReceiveAge sobe = perdeu).
+do
+    local ponto = nil
+    local loopOn = false
+    local pegos = {}
+    local pn = Instance.new("Frame")
+    pn.Size = UDim2.fromOffset(200, 32 + 8 + 36 * 3 + 6 * 2 + 8 + 18)
+    pn.Position = UDim2.new(0, 24 + 240 + 10, 0.5, -243)
+    pn.BackgroundColor3 = C.bg
+    pn.BorderSizePixel = 0
+    pn.ClipsDescendants = true
+    pn.Parent = gui
+    corner(pn, 4) stroke(pn)
+    local tp2 = top:Clone()
+    for _, x in ipairs(tp2:GetChildren()) do if x:IsA("TextButton") then x:Destroy() end end
+    tp2.Parent = pn
+    tp2:FindFirstChildOfClass("TextLabel").Text = "TP Monster"
+    local bd = Instance.new("Frame")
+    bd.Size = UDim2.new(1, -16, 1, -40)
+    bd.Position = UDim2.fromOffset(8, 36)
+    bd.BackgroundTransparency = 1
+    bd.Parent = pn
+    local ly = Instance.new("UIListLayout") ly.Padding = UDim.new(0, 6) ly.SortOrder = Enum.SortOrder.LayoutOrder ly.Parent = bd
+    local function botao(txt, cor, ordem)
+        local b = Instance.new("TextButton")
+        b.Size = UDim2.new(1, 0, 0, 36)
+        b.BackgroundColor3 = cor
+        b.Text = txt
+        b.TextColor3 = Color3.new(1, 1, 1)
+        b.Font = Enum.Font.GothamBold
+        b.TextSize = 13
+        b.AutoLocalize = false
+        b.LayoutOrder = ordem
+        b.Parent = bd
+        corner(b, 3)
+        return b
+    end
+    local saveB = botao("Save Point", Color3.fromRGB(70, 130, 220), 1)
+    local lr = row:Clone()
+    lr.LayoutOrder = 2
+    lr.Parent = bd
+    lr:FindFirstChildOfClass("TextLabel").Text = "Loop TP"
+    local ls = lr:FindFirstChildOfClass("TextButton")
+    local lk = ls:FindFirstChildOfClass("Frame")
+    ls.BackgroundColor3 = C.off lk.Position = UDim2.fromOffset(2, 2)
+    local tpB = botao("TP Point", Color3.fromRGB(64, 170, 110), 3)
+    local info = label(bd, "Sem ponto salvo", 12, C.dim)
+    info.Size = UDim2.new(1, 0, 0, 18)
+    info.LayoutOrder = 4
+
+    local function atualizarPegos()
+        for _, r in ipairs(bots) do
+            if r.Parent and not r.Anchored and ehMeu(r) then pegos[r] = true end
+        end
+        local n = 0
+        for r in pairs(pegos) do
+            if not r.Parent or r.Anchored or r.ReceiveAge > 0.05 then pegos[r] = nil else n += 1 end
+        end
+        return n
+    end
+    local function mandar()
+        if not ponto then return 0 end
+        local n = 0
+        for r in pairs(pegos) do
+            if r ~= _G.MacacosDragBot then
+                r.CFrame = ponto + Vector3.new(0, 3, 0)
+                r.AssemblyLinearVelocity = Vector3.zero
+                r.AssemblyAngularVelocity = Vector3.zero
+                n += 1
+            end
+        end
+        return n
+    end
+    saveB.MouseButton1Click:Connect(function()
+        local me = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+        if not me then return end
+        ponto = CFrame.new(me.Position)
+        info.Text = string.format("Ponto: %d, %d, %d", me.Position.X, me.Position.Y, me.Position.Z)
+    end)
+    ls.MouseButton1Click:Connect(function()
+        loopOn = not loopOn
+        TweenService:Create(ls, TweenInfo.new(0.15), {BackgroundColor3 = loopOn and C.on or C.off}):Play()
+        TweenService:Create(lk, TweenInfo.new(0.15), {Position = loopOn and UDim2.fromOffset(20, 2) or UDim2.fromOffset(2, 2)}):Play()
+    end)
+    tpB.MouseButton1Click:Connect(function()
+        atualizarPegos()
+        local n = mandar()
+        info.Text = ponto and ("TP: " .. n .. " bicho(s)") or "Salva um ponto antes"
+    end)
+    local conn = RunS.Heartbeat:Connect(function()
+        if not (loopOn and ponto) then return end
+        atualizarPegos()
+        mandar()
+    end)
+    task.spawn(function()
+        while gui.Parent do
+            if loopOn then
+                local n = atualizarPegos()
+                info.Text = ponto and ("Loop: " .. n .. " bicho(s) teu(s)") or "Salva um ponto antes"
+            end
+            task.wait(0.5)
+        end
+    end)
+    gui.Destroying:Connect(function() conn:Disconnect() end)
+    minBtn.MouseButton1Click:Connect(function() pn.Visible = not minimized end)
+end
 -- ===== ESP Monsters: chams vermelho + nome + distancia =====
 local espMOn = false
 local espM = {}
