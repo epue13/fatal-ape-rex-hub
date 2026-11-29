@@ -675,6 +675,8 @@ local ctrlSmoothLook = Vector3.new(0, 0, -1)
 local ctrlSmoothVel = Vector3.zero
 local ctrlOrigem = nil -- onde tu tava quando pegou o bicho
 local CTRL_ALTURA = 13
+local CTRL_FAKE = 5 -- distancia que o server ve tu do bicho (desync)
+local ctrlFake = nil
 local CTRL_PULO = 75 -- velocidade pra cima no pulo (normal do Roblox ~50)
 local tituloOrig = title.Text
 local function pararCtrl()
@@ -790,32 +792,47 @@ local ctrlC2 = RunS.Heartbeat:Connect(function(dt)
         r.CFrame = CFrame.lookAt(pos, pos + ctrlSmoothLook)
     end
 
-    -- fica sempre MAIS PERTO do bicho que qualquer outro player (fisica vai pro mais perto).
-    -- Prioridade: em cima (15) -> lados -> frente/tras -> em cima colado. Embaixo so em ultimo caso.
+    -- DESYNC: tu fica parado onde ativou (ctrlOrigem), mas a posicao que vai pro server e a 5 studs do bicho.
+    -- Heartbeat (depois da fisica, antes de replicar) poe o fake; RenderStep First volta pro real.
+    -- Lado escolhido: o mais longe do player mais perto do bicho. Tua frente aponta pra fora do bicho
+    -- (em cima = olhando pra cima, do lado = olhando pro lado) -> BloodMan nao ve tu olhando pra ele.
     local me = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-    if me then
-        local outro = math.huge
+    if me and ctrlOrigem then
+        local outroPos
+        local od = math.huge
         for _, p in ipairs(Players:GetPlayers()) do
             local pr = p ~= plr and p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-            if pr then outro = math.min(outro, (pr.Position - r.Position).Magnitude) end
+            if pr then
+                local d = (pr.Position - r.Position).Magnitude
+                if d < od then od, outroPos = d, pr.Position end
+            end
         end
-        local lado = r.CFrame.RightVector
-        local frente = r.CFrame.LookVector
-        local opcoes = {
-            Vector3.new(0, CTRL_ALTURA, 0),
-            lado * 8 + Vector3.new(0, 3, 0), -lado * 8 + Vector3.new(0, 3, 0),
-            -frente * 8 + Vector3.new(0, 3, 0), frente * 8 + Vector3.new(0, 3, 0),
-            Vector3.new(0, 7, 0), lado * 5, -lado * 5,
-            Vector3.new(0, -8, 0),
-        }
-        local esc = opcoes[#opcoes]
-        for _, o in ipairs(opcoes) do
-            if o.Magnitude < outro - 2 then esc = o break end
+        local lado, frente = r.CFrame.RightVector, r.CFrame.LookVector
+        local opcoes = {Vector3.new(0, CTRL_FAKE, 0), lado * CTRL_FAKE, -lado * CTRL_FAKE, -frente * CTRL_FAKE, frente * CTRL_FAKE}
+        local esc = opcoes[1]
+        if outroPos and od < CTRL_FAKE + 10 then
+            local melhor = -1
+            for _, o in ipairs(opcoes) do
+                local d = (r.Position + o - outroPos).Magnitude
+                if d > melhor then melhor, esc = d, o end
+            end
         end
-        me.CFrame = CFrame.new(r.Position + esc) * (me.CFrame - me.Position)
+        local pos = r.Position + esc
+        local dir = esc.Unit
+        local up = math.abs(dir.Y) > 0.9 and frente or Vector3.new(0, 1, 0)
+        ctrlFake = CFrame.lookAt(pos, pos + dir, up)
+        me.CFrame = ctrlFake
         me.AssemblyLinearVelocity = Vector3.zero
     end
 end)
+pcall(function() RunS:UnbindFromRenderStep("MacacosCtrlReal") end)
+RunS:BindToRenderStep("MacacosCtrlReal", Enum.RenderPriority.First.Value, function()
+    if ctrlBot and ctrlOrigem then
+        local me = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+        if me then me.CFrame = ctrlOrigem me.AssemblyLinearVelocity = Vector3.zero end
+    end
+end)
+gui.Destroying:Connect(function() pcall(function() RunS:UnbindFromRenderStep("MacacosCtrlReal") end) end)
 gui.Destroying:Connect(function() ctrlC1:Disconnect() ctrlC2:Disconnect() pararCtrl() end)
 -- Monster No Clip: bicho controlado atravessa parede (CanCollide off; a fisica e tua, entao replica)
 local colOrig = {}
