@@ -977,6 +977,25 @@ do
     gui.Destroying:Connect(function() c:Disconnect() end)
 end
 
+-- ===== Tela Limpa (sempre ativo): tira o ruido/vinheta "RUN" de monstro perto e os efeitos de susto
+do
+    local EFEITOS = {scary = true, MonsterContrast = true, AmbientBlur = true, Blur = true}
+    task.spawn(function()
+        while gui.Parent do
+            local pg = plr:FindFirstChild("PlayerGui")
+            local r = pg and pg:FindFirstChild("ruido dos monstros aurudos")
+            if r and r:IsA("ScreenGui") then r.Enabled = false end
+            for _, e in ipairs(game:GetService("Lighting"):GetChildren()) do
+                if EFEITOS[e.Name] and e:IsA("PostEffect") then e.Enabled = false end
+            end
+            for _, e in ipairs(workspace.CurrentCamera:GetChildren()) do
+                if e:IsA("BlurEffect") then e.Enabled = false end
+            end
+            task.wait(0.3)
+        end
+    end)
+end
+
 -- ===== ESP Monsters: chams vermelho + nome + distancia =====
 local espMOn = false
 local espM = {}
