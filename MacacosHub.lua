@@ -97,8 +97,8 @@ gui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
 _G.MacacosUI = gui
 
 local main = Instance.new("Frame")
-main.Size = UDim2.fromOffset(240, 612)
-main.Position = UDim2.new(0, 24, 0.5, -306)
+main.Size = UDim2.fromOffset(240, 654)
+main.Position = UDim2.new(0, 24, 0.5, -327)
 main.BackgroundColor3 = C.bg
 main.BorderSizePixel = 0
 main.ClipsDescendants = true
@@ -266,7 +266,7 @@ minBtn.MouseButton1Click:Connect(function()
     minimized = not minimized
     minBtn.Text = minimized and "+" or "–"
     TweenService:Create(main, TweenInfo.new(0.18, Enum.EasingStyle.Quad), {
-        Size = minimized and UDim2.fromOffset(240, 32) or UDim2.fromOffset(240, 612)
+        Size = minimized and UDim2.fromOffset(240, 32) or UDim2.fromOffset(240, 654)
     }):Play()
 end)
 
@@ -669,6 +669,7 @@ gui.Destroying:Connect(function() dragC1:Disconnect() dragC2:Disconnect() dragC3
 -- ===== Control Monster: clica num bicho com fisica tua e controla ele com WASD clean (velocidade dele + 2). F5 para.
 local ctrlOn, ctrlBot, ctrlHum = false, nil, nil
 local ctrlNoClip, ctrlInfJump = false, false
+local ctrlBoost, CTRL_BOOST = false, 15 -- Monster Speed Boost: +15 em cima da velocidade do bicho
 local ctrlOrigSpeed, ctrlOrigAutoRot = 16, true
 local ctrlSmoothLook = Vector3.new(0, 0, -1)
 local ctrlSmoothVel = Vector3.zero
@@ -744,7 +745,7 @@ local ctrlC2 = RunS.Heartbeat:Connect(function(dt)
     if not r then return end
     if not r.Parent then pararCtrl() return end
 
-    local speed = ctrlOrigSpeed + 2
+    local speed = ctrlOrigSpeed + 2 + (ctrlBoost and CTRL_BOOST or 0)
     if ctrlHum and ctrlHum.Parent then
         ctrlHum.WalkSpeed = speed
     end
@@ -823,6 +824,7 @@ local function voltarColisao()
 end
 linhaToggle("Monster No Clip", function(v) ctrlNoClip = v if not v then voltarColisao() end end)
 linhaToggle("Inf Jump", function(v) ctrlInfJump = v end)
+linhaToggle("Monster Speed", function(v) ctrlBoost = v end)
 local ncConn = RunS.Stepped:Connect(function()
     local r = ctrlBot
     if not (ctrlNoClip and r and r.Parent) then
