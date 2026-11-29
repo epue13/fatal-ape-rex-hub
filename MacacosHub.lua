@@ -671,6 +671,8 @@ local ctrlOn, ctrlBot, ctrlHum = false, nil, nil
 local ctrlOrigSpeed, ctrlOrigAutoRot = 16, true
 local ctrlSmoothLook = Vector3.new(0, 0, -1)
 local ctrlSmoothVel = Vector3.zero
+local ctrlOrigem = nil -- onde tu tava quando pegou o bicho
+local CTRL_ALTURA = 15
 local tituloOrig = title.Text
 local function pararCtrl()
     if not ctrlBot then return end
@@ -684,7 +686,11 @@ local function pararCtrl()
     ctrlSmoothVel = Vector3.zero
     _G.MacacosDragBot = nil
     local me = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-    if me then me.Anchored = false end
+    if me then
+        me.Anchored = false
+        if ctrlOrigem then me.CFrame = ctrlOrigem me.AssemblyLinearVelocity = Vector3.zero end -- volta pra onde tu tava
+    end
+    ctrlOrigem = nil
     local h = plr.Character and plr.Character:FindFirstChildOfClass("Humanoid")
     if h then cam.CameraSubject = h end
     title.Text = tituloOrig
@@ -717,7 +723,7 @@ local ctrlC1 = UIS.InputBegan:Connect(function(i, gp)
     ctrlSmoothVel = Vector3.new(r.AssemblyLinearVelocity.X, 0, r.AssemblyLinearVelocity.Z)
     _G.MacacosDragBot = r -- anti hit nao empurra ele
     local me = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-    if me then me.Anchored = true end -- teu boneco fica parado
+    ctrlOrigem = me and me.CFrame -- teu boneco segue 15 studs acima do bicho (fica perto = fisica continua tua)
     cam.CameraSubject = ctrlHum or r
     title.Text = "Controlando " .. m.Name .. " (" .. math.floor(ctrlOrigSpeed + 2) .. ")  ·  F5 para"
 end)
@@ -769,6 +775,12 @@ local ctrlC2 = RunS.Heartbeat:Connect(function(dt)
     if hasInput and ctrlSmoothLook.Magnitude > 0.001 then
         local pos = r.Position
         r.CFrame = CFrame.lookAt(pos, pos + ctrlSmoothLook)
+    end
+
+    local me = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+    if me then
+        me.CFrame = CFrame.new(r.Position + Vector3.new(0, CTRL_ALTURA, 0)) * (me.CFrame - me.Position)
+        me.AssemblyLinearVelocity = Vector3.zero
     end
 end)
 gui.Destroying:Connect(function() ctrlC1:Disconnect() ctrlC2:Disconnect() pararCtrl() end)
