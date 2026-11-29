@@ -903,6 +903,37 @@ do
     gui.Destroying:Connect(function() conn:Disconnect() end)
     minBtn.MouseButton1Click:Connect(function() pn.Visible = not minimized end)
 end
+-- ===== Prompts nos botoes (sempre ativo): porta (ButtonDoor) e elevador ganham ProximityPrompt
+-- que funciona atras da parede e chama o ClickDetector original.
+do
+    local NOMES_ELEV = {Button = "Chamar", DButton = "Descer", UButton = "Subir"}
+    local function criarPrompt(cd)
+        local part = cd.Parent
+        if not (part and part:IsA("BasePart") and part.Parent) or part:FindFirstChild("HubPrompt") then return end
+        local grupo = part.Parent.Name
+        local acao, obj
+        if grupo == "ButtonDoor" then acao, obj = "Abrir / Fechar", "Porta"
+        elseif grupo == "Elevador" then acao, obj = NOMES_ELEV[part.Name] or part.Name, "Elevador"
+        else return end
+        local pp = Instance.new("ProximityPrompt")
+        pp.Name = "HubPrompt"
+        pp.ActionText = acao
+        pp.ObjectText = obj
+        pp.HoldDuration = 0
+        pp.MaxActivationDistance = 20
+        pp.RequiresLineOfSight = false
+        pp.Parent = part
+        pp.Triggered:Connect(function() fireclickdetector(cd) end)
+    end
+    for _, d in ipairs(workspace:GetDescendants()) do
+        if d:IsA("ClickDetector") then criarPrompt(d) end
+    end
+    local c = workspace.DescendantAdded:Connect(function(d)
+        if d:IsA("ClickDetector") then task.defer(criarPrompt, d) end
+    end)
+    gui.Destroying:Connect(function() c:Disconnect() end)
+end
+
 -- ===== ESP Monsters: chams vermelho + nome + distancia =====
 local espMOn = false
 local espM = {}
