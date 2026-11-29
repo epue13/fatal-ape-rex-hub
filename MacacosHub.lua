@@ -97,8 +97,8 @@ gui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
 _G.MacacosUI = gui
 
 local main = Instance.new("Frame")
-main.Size = UDim2.fromOffset(240, 486)
-main.Position = UDim2.new(0, 24, 0.5, -243)
+main.Size = UDim2.fromOffset(240, 528)
+main.Position = UDim2.new(0, 24, 0.5, -264)
 main.BackgroundColor3 = C.bg
 main.BorderSizePixel = 0
 main.ClipsDescendants = true
@@ -266,7 +266,7 @@ minBtn.MouseButton1Click:Connect(function()
     minimized = not minimized
     minBtn.Text = minimized and "+" or "–"
     TweenService:Create(main, TweenInfo.new(0.18, Enum.EasingStyle.Quad), {
-        Size = minimized and UDim2.fromOffset(240, 32) or UDim2.fromOffset(240, 486)
+        Size = minimized and UDim2.fromOffset(240, 32) or UDim2.fromOffset(240, 528)
     }):Play()
 end)
 
@@ -988,6 +988,64 @@ task.spawn(function()
         task.wait(0.2)
     end
     for r in pairs(espM) do tirarEspM(r) end
+end)
+-- ===== ESP Players: chams verde + nome + distancia (aguenta streaming: qualquer parte carregada)
+local espPOn = false
+local espP = {}
+local function tirarEspP(p) local t = espP[p] if t then t.hl:Destroy() t.bb:Destroy() espP[p] = nil end end
+linhaToggle("ESP Players", function(v)
+    espPOn = v
+    if not v then for p in pairs(espP) do tirarEspP(p) end end
+end)
+task.spawn(function()
+    local VERDE = Color3.fromRGB(70, 200, 110)
+    while gui.Parent do
+        if espPOn then
+            local me = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+            local vivos = {}
+            for _, p in ipairs(Players:GetPlayers()) do
+                local ch = p ~= plr and p.Character
+                local parte = ch and (ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("Head") or ch:FindFirstChildWhichIsA("BasePart"))
+                if parte then
+                    vivos[p] = true
+                    local t = espP[p]
+                    if t and t.ch ~= ch then tirarEspP(p) t = nil end
+                    if not t then
+                        local hl = Instance.new("Highlight")
+                        hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                        hl.FillColor = VERDE
+                        hl.FillTransparency = 0.5
+                        hl.OutlineColor = Color3.new(1, 1, 1)
+                        hl.Parent = gui
+                        local bb = Instance.new("BillboardGui")
+                        bb.Size = UDim2.fromOffset(200, 30)
+                        bb.StudsOffset = Vector3.new(0, 3, 0)
+                        bb.AlwaysOnTop = true
+                        bb.Parent = gui
+                        local tx = Instance.new("TextLabel")
+                        tx.Size = UDim2.fromScale(1, 1)
+                        tx.BackgroundTransparency = 1
+                        tx.Font = Enum.Font.GothamBold
+                        tx.TextSize = 13
+                        tx.TextColor3 = VERDE
+                        tx.TextStrokeTransparency = 0.4
+                        tx.RichText = true
+                        tx.AutoLocalize = false
+                        tx.Parent = bb
+                        t = {hl = hl, bb = bb, tx = tx, ch = ch}
+                        espP[p] = t
+                    end
+                    t.hl.Adornee = ch
+                    t.bb.Adornee = ch:FindFirstChild("Head") or parte
+                    local d = me and math.floor((me.Position - parte.Position).Magnitude) or 0
+                    t.tx.Text = p.DisplayName .. ' <font color="#b4b7c0" size="11">' .. d .. "m</font>"
+                end
+            end
+            for p in pairs(espP) do if not vivos[p] then tirarEspP(p) end end
+        end
+        task.wait(0.2)
+    end
+    for p in pairs(espP) do tirarEspP(p) end
 end)
 sellBtn.Parent = nil sellBtn.Parent = body
 status.Parent = nil status.Parent = body
