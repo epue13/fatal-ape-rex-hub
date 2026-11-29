@@ -215,6 +215,7 @@ row3:FindFirstChildOfClass("TextLabel").Text = "Velocimetro"
 local sw3 = row3:FindFirstChildOfClass("TextButton")
 local knob3 = sw3:FindFirstChildOfClass("Frame")
 _G.HubSpeedOn = false
+_G.MacacosCtrlOn = false
 sw3.MouseButton1Click:Connect(function()
     _G.HubSpeedOn = not _G.HubSpeedOn
     local v = _G.HubSpeedOn
@@ -583,17 +584,25 @@ local function setDev(liberado)
     end
     if not liberado then plr.CameraMode = Enum.CameraMode.LockFirstPerson end
 end
-linhaToggle("Terceira Pessoa", function(v) setDev(v) end)
+local tpOn = false
+linhaToggle("Terceira Pessoa", function(v) tpOn = v setDev(v) end)
+-- o jogo volta pra 1a pessoa ao spawnar/apertar Play: reaplica sozinho
+task.spawn(function()
+    while gui.Parent do
+        if tpOn and plr.CameraMode == Enum.CameraMode.LockFirstPerson then setDev(true) end
+        task.wait(0.5)
+    end
+end)
 -- caixa invisivel grande soldada no bot (so no teu client) pra facilitar o clique
 local caixas = {}
 local function tirarCaixas() for r, c in pairs(caixas) do c:Destroy() caixas[r] = nil end end
 linhaToggle("Drag Monsters", function(v)
     dragOn = v
-    if not v then _G.MacacosDragBot = nil dragHl.Enabled = false tirarCaixas() end
+    if not v then _G.MacacosDragBot = nil dragHl.Enabled = false if not _G.MacacosCtrlOn then tirarCaixas() end end
 end)
 task.spawn(function()
     while gui.Parent do
-        if dragOn then
+        if dragOn or _G.MacacosCtrlOn then
             for _, r in ipairs(bots) do
                 if r.Parent and not r.Anchored and not caixas[r] then
                     local c = Instance.new("Part")
@@ -657,13 +666,22 @@ local dragC3 = RunS.Heartbeat:Connect(function()
 end)
 gui.Destroying:Connect(function() dragC1:Disconnect() dragC2:Disconnect() dragC3:Disconnect() _G.MacacosDragBot = nil end)
 
--- ===== Control Monster: clica num bicho com fisica tua e controla ele com WASD (camera nele). F5 para.
-local ctrlOn, ctrlBot = false, nil
-local CTRL_SPEED = 30
+-- ===== Control Monster: clica num bicho com fisica tua e controla ele com WASD clean (velocidade dele + 2). F5 para.
+local ctrlOn, ctrlBot, ctrlHum = false, nil, nil
+local ctrlOrigSpeed, ctrlOrigAutoRot = 16, true
+local ctrlSmoothLook = Vector3.new(0, 0, -1)
+local ctrlSmoothVel = Vector3.zero
 local tituloOrig = title.Text
 local function pararCtrl()
     if not ctrlBot then return end
+    if ctrlHum and ctrlHum.Parent then
+        ctrlHum.AutoRotate = ctrlOrigAutoRot
+        ctrlHum.WalkSpeed = ctrlOrigSpeed
+        ctrlHum:Move(Vector3.zero, false)
+    end
     ctrlBot = nil
+    ctrlHum = nil
+    ctrlSmoothVel = Vector3.zero
     _G.MacacosDragBot = nil
     local me = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
     if me then me.Anchored = false end
@@ -671,39 +689,87 @@ local function pararCtrl()
     if h then cam.CameraSubject = h end
     title.Text = tituloOrig
 end
-linhaToggle("Control Monster", function(v) ctrlOn = v if not v then pararCtrl() end end)
+linhaToggle("Control Monster", function(v)
+    ctrlOn = v
+    _G.MacacosCtrlOn = v
+    if not v then pararCtrl() if not dragOn then tirarCaixas() end end
+end)
 local ctrlC1 = UIS.InputBegan:Connect(function(i, gp)
     if i.KeyCode == Enum.KeyCode.F5 then pararCtrl() return end
-    if gp or not ctrlOn or ctrlBot or i.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+    if gp then return end
+    if ctrlBot and i.KeyCode == Enum.KeyCode.Space and ctrlHum and ctrlHum.Parent then
+        ctrlHum.Jump = true
+        return
+    end
+    if not ctrlOn or ctrlBot or i.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
     local m, r = botDoAlvo(mouse.Target)
     if not r or not ehMeu(r) then return end
     ctrlBot = r
+    ctrlHum = m:FindFirstChildOfClass("Humanoid")
+    ctrlOrigSpeed = ctrlHum and ctrlHum.WalkSpeed or 16
+    ctrlOrigAutoRot = ctrlHum and ctrlHum.AutoRotate or true
+    if ctrlHum then
+        ctrlHum.AutoRotate = false
+        ctrlHum.WalkSpeed = ctrlOrigSpeed + 2
+    end
+    local look = Vector3.new(r.CFrame.LookVector.X, 0, r.CFrame.LookVector.Z)
+    ctrlSmoothLook = (look.Magnitude > 0.001) and look.Unit or Vector3.new(0, 0, -1)
+    ctrlSmoothVel = Vector3.new(r.AssemblyLinearVelocity.X, 0, r.AssemblyLinearVelocity.Z)
     _G.MacacosDragBot = r -- anti hit nao empurra ele
     local me = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
     if me then me.Anchored = true end -- teu boneco fica parado
-    local hb = m:FindFirstChildOfClass("Humanoid")
-    cam.CameraSubject = hb or r
-    title.Text = "Controlando " .. m.Name .. "  ·  F5 para"
+    cam.CameraSubject = ctrlHum or r
+    title.Text = "Controlando " .. m.Name .. " (" .. math.floor(ctrlOrigSpeed + 2) .. ")  ·  F5 para"
 end)
 local ctrlC2 = RunS.Heartbeat:Connect(function(dt)
     local r = ctrlBot
     if not r then return end
     if not r.Parent then pararCtrl() return end
-    local f = cam.CFrame.LookVector
-    local d = cam.CFrame.RightVector
-    f = Vector3.new(f.X, 0, f.Z).Unit
-    d = Vector3.new(d.X, 0, d.Z).Unit
+
+    local speed = ctrlOrigSpeed + 2
+    if ctrlHum and ctrlHum.Parent then
+        ctrlHum.WalkSpeed = speed
+    end
+
+    local cf = cam.CFrame
+    local fFlat = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
+    local dFlat = Vector3.new(cf.RightVector.X, 0, cf.RightVector.Z)
+    local f = (fFlat.Magnitude > 0.001) and fFlat.Unit or Vector3.new(r.CFrame.LookVector.X, 0, r.CFrame.LookVector.Z)
+    if f.Magnitude <= 0.001 then f = Vector3.new(0, 0, -1) else f = f.Unit end
+    local d = (dFlat.Magnitude > 0.001) and dFlat.Unit or Vector3.new(-f.Z, 0, f.X)
+
     local mv = Vector3.zero
     if UIS:IsKeyDown(Enum.KeyCode.W) then mv += f end
     if UIS:IsKeyDown(Enum.KeyCode.S) then mv -= f end
     if UIS:IsKeyDown(Enum.KeyCode.D) then mv += d end
     if UIS:IsKeyDown(Enum.KeyCode.A) then mv -= d end
-    local pos = r.Position
-    if mv.Magnitude > 0 then pos += mv.Unit * CTRL_SPEED * dt end
-    local olha = mv.Magnitude > 0 and mv.Unit or Vector3.new(r.CFrame.LookVector.X, 0, r.CFrame.LookVector.Z)
-    r.CFrame = CFrame.lookAt(pos, pos + olha)
-    r.AssemblyLinearVelocity = Vector3.zero
+
+    local hasInput = mv.Magnitude > 0.001
+    local targetDir = hasInput and mv.Unit or ctrlSmoothLook
+
+    if hasInput then
+        if (ctrlSmoothLook + targetDir).Magnitude < 0.01 then
+            ctrlSmoothLook = (ctrlSmoothLook + Vector3.new(-targetDir.Z, 0, targetDir.X) * 0.25).Unit
+        end
+        ctrlSmoothLook = ctrlSmoothLook:Lerp(targetDir, math.clamp(dt * 12, 0, 1)).Unit
+    end
+
+    local targetVel = hasInput and (targetDir * speed) or Vector3.zero
+    local velAlpha = math.clamp(dt * (hasInput and 16 or 14), 0, 1)
+    ctrlSmoothVel = ctrlSmoothVel:Lerp(targetVel, velAlpha)
+
+    if ctrlHum and ctrlHum.Parent then
+        ctrlHum:Move(hasInput and targetDir or Vector3.zero, false)
+    end
+
+    local curVel = r.AssemblyLinearVelocity
+    r.AssemblyLinearVelocity = Vector3.new(ctrlSmoothVel.X, curVel.Y, ctrlSmoothVel.Z)
     r.AssemblyAngularVelocity = Vector3.zero
+
+    if hasInput and ctrlSmoothLook.Magnitude > 0.001 then
+        local pos = r.Position
+        r.CFrame = CFrame.lookAt(pos, pos + ctrlSmoothLook)
+    end
 end)
 gui.Destroying:Connect(function() ctrlC1:Disconnect() ctrlC2:Disconnect() pararCtrl() end)
 -- ===== ESP Monsters: chams vermelho + nome + distancia =====
