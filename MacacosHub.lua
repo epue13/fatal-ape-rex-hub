@@ -97,8 +97,8 @@ gui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
 _G.MacacosUI = gui
 
 local main = Instance.new("Frame")
-main.Size = UDim2.fromOffset(240, 654)
-main.Position = UDim2.new(0, 24, 0.5, -327)
+main.Size = UDim2.fromOffset(240, 696)
+main.Position = UDim2.new(0, 24, 0.5, -348)
 main.BackgroundColor3 = C.bg
 main.BorderSizePixel = 0
 main.ClipsDescendants = true
@@ -266,7 +266,7 @@ minBtn.MouseButton1Click:Connect(function()
     minimized = not minimized
     minBtn.Text = minimized and "+" or "–"
     TweenService:Create(main, TweenInfo.new(0.18, Enum.EasingStyle.Quad), {
-        Size = minimized and UDim2.fromOffset(240, 32) or UDim2.fromOffset(240, 654)
+        Size = minimized and UDim2.fromOffset(240, 32) or UDim2.fromOffset(240, 696)
     }):Play()
 end)
 
@@ -670,6 +670,7 @@ gui.Destroying:Connect(function() dragC1:Disconnect() dragC2:Disconnect() dragC3
 local ctrlOn, ctrlBot, ctrlHum = false, nil, nil
 local ctrlNoClip, ctrlInfJump = false, false
 local ctrlBoost, CTRL_BOOST = false, 15 -- Monster Speed Boost: +15 em cima da velocidade do bicho
+local ctrlAura, CTRL_AURA_DIST = false, 25 -- Kill Aura: encosta nos macacos sem precisar chegar perto
 local ctrlOrigSpeed, ctrlOrigAutoRot = 16, true
 local ctrlSmoothLook = Vector3.new(0, 0, -1)
 local ctrlSmoothVel = Vector3.zero
@@ -829,6 +830,7 @@ end
 linhaToggle("Monster No Clip", function(v) ctrlNoClip = v if not v then voltarColisao() end end)
 linhaToggle("Inf Jump", function(v) ctrlInfJump = v end)
 linhaToggle("Monster Speed", function(v) ctrlBoost = v end)
+linhaToggle("Kill Aura", function(v) ctrlAura = v end)
 local ncConn = RunS.Stepped:Connect(function()
     local r = ctrlBot
     if not (ctrlNoClip and r and r.Parent) then
@@ -843,6 +845,27 @@ local ncConn = RunS.Stepped:Connect(function()
     end
 end)
 gui.Destroying:Connect(function() ncConn:Disconnect() voltarColisao() end)
+-- Kill Aura: fisica do bicho e tua -> TEU client reporta Touched do KillOnTouch pro server.
+-- firetouchinterest manda o toque sem encostar, pros macacos a CTRL_AURA_DIST studs.
+task.spawn(function()
+    while gui.Parent do
+        local r = ctrlBot
+        local kot = r and r:FindFirstChild("KillOnTouch")
+        if ctrlAura and kot then
+            for _, p in ipairs(Players:GetPlayers()) do
+                local ch = p ~= plr and p.Character
+                local h = ch and ch:FindFirstChildOfClass("Humanoid")
+                local pr = ch and ch:FindFirstChild("HumanoidRootPart")
+                if pr and h and h.Health > 0 and (pr.Position - r.Position).Magnitude <= CTRL_AURA_DIST then
+                    firetouchinterest(r, pr, 0)
+                    task.wait()
+                    firetouchinterest(r, pr, 1)
+                end
+            end
+        end
+        task.wait(0.15)
+    end
+end)
 -- ===== TP Monster (painel proprio): Save Point / Loop TP / TP Point
 -- So mexe em bicho com fisica no TEU client. Uma vez pego (andando + ReceiveAge 0) ele fica na lista
 -- enquanto o server nao voltar a mandar posicao dele (ReceiveAge sobe = perdeu).
