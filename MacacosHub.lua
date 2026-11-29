@@ -97,8 +97,8 @@ gui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
 _G.MacacosUI = gui
 
 local main = Instance.new("Frame")
-main.Size = UDim2.fromOffset(240, 528)
-main.Position = UDim2.new(0, 24, 0.5, -264)
+main.Size = UDim2.fromOffset(240, 612)
+main.Position = UDim2.new(0, 24, 0.5, -306)
 main.BackgroundColor3 = C.bg
 main.BorderSizePixel = 0
 main.ClipsDescendants = true
@@ -266,7 +266,7 @@ minBtn.MouseButton1Click:Connect(function()
     minimized = not minimized
     minBtn.Text = minimized and "+" or "–"
     TweenService:Create(main, TweenInfo.new(0.18, Enum.EasingStyle.Quad), {
-        Size = minimized and UDim2.fromOffset(240, 32) or UDim2.fromOffset(240, 528)
+        Size = minimized and UDim2.fromOffset(240, 32) or UDim2.fromOffset(240, 612)
     }):Play()
 end)
 
@@ -668,6 +668,7 @@ gui.Destroying:Connect(function() dragC1:Disconnect() dragC2:Disconnect() dragC3
 
 -- ===== Control Monster: clica num bicho com fisica tua e controla ele com WASD clean (velocidade dele + 2). F5 para.
 local ctrlOn, ctrlBot, ctrlHum = false, nil, nil
+local ctrlNoClip, ctrlInfJump = false, false
 local ctrlOrigSpeed, ctrlOrigAutoRot = 16, true
 local ctrlSmoothLook = Vector3.new(0, 0, -1)
 local ctrlSmoothVel = Vector3.zero
@@ -708,7 +709,7 @@ local ctrlC1 = UIS.InputBegan:Connect(function(i, gp)
     if ctrlBot and i.KeyCode == Enum.KeyCode.Space then
         -- pulo alto: empurra o root pra cima direto (Humanoid.Jump do bicho nao responde)
         local r = ctrlBot
-        local noChao = not ctrlHum or ctrlHum.FloorMaterial ~= Enum.Material.Air or math.abs(r.AssemblyLinearVelocity.Y) < 1
+        local noChao = ctrlInfJump or not ctrlHum or ctrlHum.FloorMaterial ~= Enum.Material.Air or math.abs(r.AssemblyLinearVelocity.Y) < 1
         if noChao then
             local v = r.AssemblyLinearVelocity
             r.AssemblyLinearVelocity = Vector3.new(v.X, CTRL_PULO, v.Z)
@@ -815,6 +816,27 @@ local ctrlC2 = RunS.Heartbeat:Connect(function(dt)
     end
 end)
 gui.Destroying:Connect(function() ctrlC1:Disconnect() ctrlC2:Disconnect() pararCtrl() end)
+-- Monster No Clip: bicho controlado atravessa parede (CanCollide off; a fisica e tua, entao replica)
+local colOrig = {}
+local function voltarColisao()
+    for pt, v in pairs(colOrig) do if pt.Parent then pt.CanCollide = v end colOrig[pt] = nil end
+end
+linhaToggle("Monster No Clip", function(v) ctrlNoClip = v if not v then voltarColisao() end end)
+linhaToggle("Inf Jump", function(v) ctrlInfJump = v end)
+local ncConn = RunS.Stepped:Connect(function()
+    local r = ctrlBot
+    if not (ctrlNoClip and r and r.Parent) then
+        if next(colOrig) then voltarColisao() end
+        return
+    end
+    for _, pt in ipairs(r.Parent:GetDescendants()) do
+        if pt:IsA("BasePart") and pt.CanCollide then
+            if colOrig[pt] == nil then colOrig[pt] = true end
+            pt.CanCollide = false
+        end
+    end
+end)
+gui.Destroying:Connect(function() ncConn:Disconnect() voltarColisao() end)
 -- ===== TP Monster (painel proprio): Save Point / Loop TP / TP Point
 -- So mexe em bicho com fisica no TEU client. Uma vez pego (andando + ReceiveAge 0) ele fica na lista
 -- enquanto o server nao voltar a mandar posicao dele (ReceiveAge sobe = perdeu).
