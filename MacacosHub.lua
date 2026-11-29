@@ -673,6 +673,7 @@ local ctrlSmoothLook = Vector3.new(0, 0, -1)
 local ctrlSmoothVel = Vector3.zero
 local ctrlOrigem = nil -- onde tu tava quando pegou o bicho
 local CTRL_ALTURA = 15
+local CTRL_PULO = 75 -- velocidade pra cima no pulo (normal do Roblox ~50)
 local tituloOrig = title.Text
 local function pararCtrl()
     if not ctrlBot then return end
@@ -703,8 +704,15 @@ end)
 local ctrlC1 = UIS.InputBegan:Connect(function(i, gp)
     if i.KeyCode == Enum.KeyCode.F5 then pararCtrl() return end
     if gp then return end
-    if ctrlBot and i.KeyCode == Enum.KeyCode.Space and ctrlHum and ctrlHum.Parent then
-        ctrlHum.Jump = true
+    if ctrlBot and i.KeyCode == Enum.KeyCode.Space then
+        -- pulo alto: empurra o root pra cima direto (Humanoid.Jump do bicho nao responde)
+        local r = ctrlBot
+        local noChao = not ctrlHum or ctrlHum.FloorMaterial ~= Enum.Material.Air or math.abs(r.AssemblyLinearVelocity.Y) < 1
+        if noChao then
+            local v = r.AssemblyLinearVelocity
+            r.AssemblyLinearVelocity = Vector3.new(v.X, CTRL_PULO, v.Z)
+            if ctrlHum then ctrlHum:ChangeState(Enum.HumanoidStateType.Jumping) end
+        end
         return
     end
     if not ctrlOn or ctrlBot or i.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
