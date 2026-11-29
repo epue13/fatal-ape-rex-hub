@@ -780,7 +780,7 @@ do
     local loopOn = false
     local pegos = {}
     local pn = Instance.new("Frame")
-    pn.Size = UDim2.fromOffset(200, 32 + 8 + 36 * 3 + 6 * 2 + 8 + 18)
+    pn.Size = UDim2.fromOffset(200, 32 + 8 + 36 * 3 + 6 * 4 + 18 + 120 + 8)
     pn.Position = UDim2.new(0, 24 + 240 + 10, 0.5, -243)
     pn.BackgroundColor3 = C.bg
     pn.BorderSizePixel = 0
@@ -823,6 +823,24 @@ do
     local info = label(bd, "Sem ponto salvo", 12, C.dim)
     info.Size = UDim2.new(1, 0, 0, 18)
     info.LayoutOrder = 4
+    -- lista dos bichos com fisica tua agora
+    local lista = Instance.new("ScrollingFrame")
+    lista.Size = UDim2.new(1, 0, 0, 120)
+    lista.BackgroundColor3 = C.row
+    lista.BorderSizePixel = 0
+    lista.ScrollBarThickness = 3
+    lista.ScrollBarImageColor3 = C.line
+    lista.CanvasSize = UDim2.new()
+    lista.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    lista.LayoutOrder = 5
+    lista.Parent = bd
+    corner(lista, 3)
+    local nomes = label(lista, "", 12, Color3.fromRGB(70, 200, 110))
+    nomes.Size = UDim2.new(1, -12, 0, 0)
+    nomes.Position = UDim2.fromOffset(8, 4)
+    nomes.AutomaticSize = Enum.AutomaticSize.Y
+    nomes.TextYAlignment = Enum.TextYAlignment.Top
+    nomes.TextWrapped = true
 
     local function atualizarPegos()
         for _, r in ipairs(bots) do
@@ -870,10 +888,16 @@ do
     end)
     task.spawn(function()
         while gui.Parent do
+            local n = atualizarPegos()
             if loopOn then
-                local n = atualizarPegos()
                 info.Text = ponto and ("Loop: " .. n .. " bicho(s) teu(s)") or "Salva um ponto antes"
             end
+            local t = {}
+            for r in pairs(pegos) do t[#t + 1] = r.Parent and r.Parent.Name or "?" end
+            table.sort(t)
+            nomes.Text = #t > 0 and table.concat(t, "
+") or "Nenhum bicho teu agora"
+            nomes.TextColor3 = #t > 0 and Color3.fromRGB(70, 200, 110) or C.dim
             task.wait(0.5)
         end
     end)
