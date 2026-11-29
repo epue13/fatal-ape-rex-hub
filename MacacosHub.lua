@@ -792,31 +792,23 @@ local ctrlC2 = RunS.Heartbeat:Connect(function(dt)
     -- Prioridade: em cima (15) -> lados -> frente/tras -> em cima colado. Embaixo so em ultimo caso.
     local me = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
     if me then
-        -- player mais perto do bicho (fora tu)
-        local outro, outroPos = math.huge, nil
+        local outro = math.huge
         for _, p in ipairs(Players:GetPlayers()) do
             local pr = p ~= plr and p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-            if pr then
-                local d = (pr.Position - r.Position).Magnitude
-                if d < outro then outro, outroPos = d, pr.Position end
-            end
+            if pr then outro = math.min(outro, (pr.Position - r.Position).Magnitude) end
         end
-        local esc
-        if outro > CTRL_ALTURA + 2 then
-            esc = Vector3.new(0, CTRL_ALTURA, 0) -- ninguem perto: 15 em cima
-        else
-            -- alguem perto: chega mais perto que ele, pelo lado oposto ao dele
-            local dist = math.max(3, outro - 2)
-            local rel = outroPos - r.Position
-            local horiz = Vector3.new(rel.X, 0, rel.Z)
-            if math.abs(rel.Y) > horiz.Magnitude then
-                -- cara em cima (ou embaixo): vai pelos lados, longe dele
-                local dir = horiz.Magnitude > 0.1 and -horiz.Unit or r.CFrame.RightVector
-                esc = dir * dist + Vector3.new(0, 1, 0)
-            else
-                -- cara do lado: fica por cima, cada vez mais colado
-                esc = Vector3.new(0, dist, 0)
-            end
+        local lado = r.CFrame.RightVector
+        local frente = r.CFrame.LookVector
+        local opcoes = {
+            Vector3.new(0, CTRL_ALTURA, 0),
+            lado * 8 + Vector3.new(0, 3, 0), -lado * 8 + Vector3.new(0, 3, 0),
+            -frente * 8 + Vector3.new(0, 3, 0), frente * 8 + Vector3.new(0, 3, 0),
+            Vector3.new(0, 7, 0), lado * 5, -lado * 5,
+            Vector3.new(0, -8, 0),
+        }
+        local esc = opcoes[#opcoes]
+        for _, o in ipairs(opcoes) do
+            if o.Magnitude < outro - 2 then esc = o break end
         end
         me.CFrame = CFrame.new(r.Position + esc) * (me.CFrame - me.Position)
         me.AssemblyLinearVelocity = Vector3.zero
