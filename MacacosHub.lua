@@ -672,7 +672,7 @@ local ctrlOrigSpeed, ctrlOrigAutoRot = 16, true
 local ctrlSmoothLook = Vector3.new(0, 0, -1)
 local ctrlSmoothVel = Vector3.zero
 local ctrlOrigem = nil -- onde tu tava quando pegou o bicho
-local CTRL_ALTURA = 15
+local CTRL_ALTURA = 13
 local CTRL_PULO = 75 -- velocidade pra cima no pulo (normal do Roblox ~50)
 local tituloOrig = title.Text
 local function pararCtrl()
@@ -977,21 +977,30 @@ do
     gui.Destroying:Connect(function() c:Disconnect() end)
 end
 
--- ===== Tela Limpa (sempre ativo): tira o ruido/vinheta "RUN" de monstro perto e os efeitos de susto
+-- ===== Tela Limpa (so enquanto controla um bicho): tira o ruido/vinheta "RUN" e os efeitos de susto
 do
     local EFEITOS = {scary = true, MonsterContrast = true, AmbientBlur = true, Blur = true}
+    local desligados = {}
+    local function desliga(o, prop)
+        if o[prop] then o[prop] = false desligados[o] = prop end
+    end
     task.spawn(function()
         while gui.Parent do
-            local pg = plr:FindFirstChild("PlayerGui")
-            local r = pg and pg:FindFirstChild("ruido dos monstros aurudos")
-            if r and r:IsA("ScreenGui") then r.Enabled = false end
-            for _, e in ipairs(game:GetService("Lighting"):GetChildren()) do
-                if EFEITOS[e.Name] and e:IsA("PostEffect") then e.Enabled = false end
+            if _G.MacacosCtrlAtivo then
+                local pg = plr:FindFirstChild("PlayerGui")
+                local r = pg and pg:FindFirstChild("ruido dos monstros aurudos")
+                if r and r:IsA("ScreenGui") then desliga(r, "Enabled") end
+                for _, e in ipairs(game:GetService("Lighting"):GetChildren()) do
+                    if EFEITOS[e.Name] and e:IsA("PostEffect") then desliga(e, "Enabled") end
+                end
+                for _, e in ipairs(workspace.CurrentCamera:GetChildren()) do
+                    if e:IsA("BlurEffect") then desliga(e, "Enabled") end
+                end
+            elseif next(desligados) then
+                for o, prop in pairs(desligados) do if o.Parent then o[prop] = true end end
+                desligados = {}
             end
-            for _, e in ipairs(workspace.CurrentCamera:GetChildren()) do
-                if e:IsA("BlurEffect") then e.Enabled = false end
-            end
-            task.wait(0.3)
+            task.wait(0.2)
         end
     end)
 end
