@@ -895,8 +895,7 @@ do
             local t = {}
             for r in pairs(pegos) do t[#t + 1] = r.Parent and r.Parent.Name or "?" end
             table.sort(t)
-            nomes.Text = #t > 0 and table.concat(t, "
-") or "Nenhum bicho teu agora"
+            nomes.Text = #t > 0 and table.concat(t, "\n") or "Nenhum bicho teu agora"
             nomes.TextColor3 = #t > 0 and Color3.fromRGB(70, 200, 110) or C.dim
             task.wait(0.5)
         end
