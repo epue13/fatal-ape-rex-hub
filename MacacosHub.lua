@@ -1029,6 +1029,31 @@ do
     end)
 end
 
+-- ===== Monstro no lobby: enquanto controla, apaga o TouchInterest das pecas que teleportam monstro
+-- (MonsterTeleport.AntiMonstro = zona do lobby, TeleportParts e Anti teto). Fisica do bicho e tua -> toque nunca chega no server.
+task.spawn(function()
+    local function pecas()
+        local out = {}
+        local mt = workspace:FindFirstChild("MonsterTeleport")
+        if mt and mt:FindFirstChild("AntiMonstro") then out[#out + 1] = mt.AntiMonstro end
+        for _, f in ipairs(workspace:GetChildren()) do
+            if f.Name == "TeleportParts" or f.Name:find("^Anti teto") then
+                for _, x in ipairs(f:GetChildren()) do if x:IsA("BasePart") then out[#out + 1] = x end end
+            end
+        end
+        return out
+    end
+    while gui.Parent do
+        if _G.MacacosCtrlAtivo then
+            for _, pt in ipairs(pecas()) do
+                local t = pt:FindFirstChildOfClass("TouchTransmitter")
+                if t then t:Destroy() end
+            end
+        end
+        task.wait(0.5)
+    end
+end)
+
 -- ===== ESP Monsters: chams vermelho + nome + distancia =====
 local espMOn = false
 local espM = {}
